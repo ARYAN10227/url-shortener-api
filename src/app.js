@@ -55,8 +55,8 @@ app.get("/health", (req, res) => {
  * /health/db:
  *   get:
  *     summary: Database health check
- *     description: Pings MongoDB. Used by the scheduled keep-alive job so the free Render
- *       service and the free MongoDB Atlas cluster both see regular activity.
+ *     description: Pings MongoDB. A daily job calls it so the free MongoDB Atlas cluster
+ *       sees regular activity.
  *     tags:
  *       - System
  *     responses:
