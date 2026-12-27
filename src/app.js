@@ -2,7 +2,7 @@ import express from "express";
 import "dotenv/config";
 import helmet from "helmet";
 import cors from "cors";
-import { connectToDatabase, sanitizeMongoUri, getDatabase } from "./mongodb.js";
+import { connectToDatabase, ensureDatabase, sanitizeMongoUri, getDatabase } from "./mongodb.js";
 import { ensureDemoAccount } from "./demo.js";
 import authRoutes from "./routes/authRoutes.js";
 import urlRoutes from "./routes/urlRoutes.js";
@@ -65,7 +65,7 @@ app.get("/health", (req, res) => {
  *       503:
  *         description: Database is unreachable
  */
-app.get("/health/db", async (req, res) => {
+app.get("/health/db", ensureDatabase, async (req, res) => {
   try {
     await getDatabase().command({ ping: 1 });
     res.status(200).json({ status: "ok", database: "ok" });
@@ -77,8 +77,7 @@ app.get("/health/db", async (req, res) => {
 // Apply rate limiting exclusively to /api routes
 app.use("/api", apiLimiter);
 
-app.use(authRoutes);
-app.use(urlRoutes);
+app.use(ensureDatabase, authRoutes, urlRoutes);
 
 app.use(errorHandler);
 
@@ -106,7 +105,8 @@ async function startServer() {
   }
 }
 
-if (process.env.NODE_ENV !== "test") {
+// Vercel imports the app and calls it for each request, so there is no server to start there.
+if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
   startServer();
 }
 
