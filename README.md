@@ -9,16 +9,16 @@
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?logo=mongodb&logoColor=white)
 ![JWT](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&logoColor=white)
-![Render](https://img.shields.io/badge/Deployed_on-Render-46E3B7?logo=render&logoColor=black)
+![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-000000?logo=vercel&logoColor=white)
 ![Swagger](https://img.shields.io/badge/OpenAPI-3.0-85EA2D?logo=swagger&logoColor=black)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 [![Live app](https://img.shields.io/badge/▶_Live_app-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://url-shortener-frontend-t-aryan.vercel.app)
-[![API docs](https://img.shields.io/badge/Live_API_docs-Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](https://url-shortener-api-h1dj.onrender.com/api-docs)
+[![API docs](https://img.shields.io/badge/Live_API_docs-Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](https://shortly-api-dun.vercel.app/api-docs)
 [![Frontend repo](https://img.shields.io/badge/Frontend-React_app-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://github.com/ARYAN10227/url-shortener-frontend)
 
-[❤️ Health check](https://url-shortener-api-h1dj.onrender.com/health) ·
-[🍃 DB health](https://url-shortener-api-h1dj.onrender.com/health/db)
+[❤️ Health check](https://shortly-api-dun.vercel.app/health) ·
+[🍃 DB health](https://shortly-api-dun.vercel.app/health/db)
 
 <img src="docs/screenshots/swagger.png" alt="Interactive Swagger API documentation" width="100%"/>
 
@@ -34,22 +34,21 @@ It powers [**Shortly**](https://url-shortener-frontend-t-aryan.vercel.app), the 
 flowchart LR
     web["⚛️ Shortly frontend<br/>React · Vercel"] -->|"JSON + JWT"| api
     visitor["🔗 Short-link visitor"] -->|"GET /:code"| api
-    subgraph api["🟢 Express API · Render"]
+    subgraph api["🟢 Express API · Vercel"]
       direction TB
       mw["helmet · CORS · rate limit<br/>(per client IP via trust proxy)"] --> routes["auth · urls · analytics · redirect"]
       routes --> auth["JWT verify +<br/>ownership checks"]
     end
     api --> db[("🍃 MongoDB Atlas<br/>users · urls · clicks<br/>unique + compound indexes")]
-    cron["⏰ GitHub Actions<br/>keep-alive · every 14 min"] -.->|"GET /health/db"| api
+    cron["⏰ GitHub Actions<br/>health check · once a day"] -.->|"GET /health/db"| api
     ci["✅ GitHub Actions CI<br/>tests vs real MongoDB"] -.-> api
 ```
 
 **Request lifecycle for a redirect:** `GET /:code` → atomic `findOneAndUpdate` with `$inc: { clicks: 1 }` →
 click event inserted into `clicks` (with timestamp) → `302` to the original URL.
 
-> ⏳ Hosted on Render's free tier. A [keep-alive job](.github/workflows/keepalive.yml) pings
-> `/health/db` every 14 minutes, so the server stays awake and the free MongoDB Atlas cluster stays
-> active. If it ever does sleep, the first request can take up to a minute.
+> Hosted on Vercel, with MongoDB Atlas as the database. A [daily job](.github/workflows/keepalive.yml)
+> calls `/health/db`, which keeps the free Atlas cluster active and fails if the API is down.
 
 ## 🎯 Try it in 10 seconds (demo account)
 
@@ -62,8 +61,8 @@ No sign-up needed. A shared, public demo account comes with sample links and cli
 | One-click | `POST /api/auth/demo` → returns a JWT for the demo account |
 
 ```sh
-TOKEN=$(curl -s -X POST https://url-shortener-api-h1dj.onrender.com/api/auth/demo | jq -r .token)
-curl -s https://url-shortener-api-h1dj.onrender.com/api/urls -H "Authorization: Bearer $TOKEN" | jq
+TOKEN=$(curl -s -X POST https://shortly-api-dun.vercel.app/api/auth/demo | jq -r .token)
+curl -s https://shortly-api-dun.vercel.app/api/urls -H "Authorization: Bearer $TOKEN" | jq
 ```
 
 If the demo links are ever all deleted, the next demo login re-creates them. Turn the demo off
@@ -71,7 +70,7 @@ with `DEMO_ENABLED=false`.
 
 ## 🛡️ Production hardening
 
-- **Correct client IPs behind Render's proxy** (`trust proxy`), so rate limits apply per visitor
+- **Correct client IPs behind the host's proxy** (`trust proxy`), so rate limits apply per visitor
   instead of one shared bucket for the whole site, and generated short URLs use `https://`.
 - **Malformed JSON → `400`**, oversized bodies → `413`, never a confusing `500`.
 - **Reserved short codes** (`api`, `api-docs`, `health`, …) can't be claimed, so a custom alias can
@@ -79,9 +78,8 @@ with `DEMO_ENABLED=false`.
 - **Cryptographically random 7-character base62 codes** (≈3.5 trillion combinations).
 - **Shared demo account guard rails:** capped at its newest 20 links, its email can't be registered,
   concurrent first logins can't create duplicates, and it can never see or touch other users' links.
-- **Keep-alive job** pings `/health/db` every 14 minutes, so the free Render server and the free Atlas
-  cluster both stay active.
-- Every behaviour above is covered by the integration suite (48 tests), which runs in CI against a real MongoDB.
+- **Daily health check** calls `/health/db`, which keeps the free Atlas cluster active and reports an outage.
+- Every behaviour above is covered by the integration suite (51 tests), which runs in CI against a real MongoDB.
 
 ## 🖼️ Screenshots
 
@@ -211,7 +209,7 @@ curl -X POST http://localhost:3000/api/urls \
 |---|---|---|---|
 | `GET` | `/:shortCode` | Public short link redirection (HTTP 302) | No |
 | `GET` | `/health` | Health check endpoint (`{"status": "ok"}`) | No |
-| `GET` | `/health/db` | Health check that also pings MongoDB (used by the keep-alive job) | No |
+| `GET` | `/health/db` | Health check that also pings MongoDB (used by the daily health check) | No |
 | `GET` | `/api-docs` | Interactive Swagger UI API documentation | No |
 
 ---
@@ -230,7 +228,7 @@ Configure the following environment variables in `.env` (or cloud dashboard):
 | `JWT_EXPIRES_IN` | Optional | Lifetime expiration of issued JWTs | `7d` |
 | `DEMO_ENABLED` | Optional | Enable the public demo account and `POST /api/auth/demo` | `true` |
 | `DEMO_EMAIL` / `DEMO_PASSWORD` | Optional | Demo account credentials | `demo@urlshortener.dev` / `demo1234` |
-| `TRUST_PROXY_HOPS` | Optional | Reverse proxies in front of the app (Render = 1) | `1` |
+| `TRUST_PROXY_HOPS` | Optional | Reverse proxies in front of the app (Vercel or Render = 1) | `1` |
 
 ---
 
@@ -283,12 +281,12 @@ docker compose down
 
 ---
 
-## Production Deployment (Render / Cloud)
+## Production Deployment
 
 1. **MongoDB Atlas**: Ensure database access user exists and network IP whitelist is configured to `0.0.0.0/0`.
 2. **Environment Variables**: Set `MONGODB_URI`, `MONGODB_DB_NAME`, `JWT_SECRET`, `JWT_EXPIRES_IN`, and `NODE_ENV=production`.
-3. **Build & Start**: Build Command: `npm ci`, Start Command: `npm start`.
-4. **Health Check**: Set health check path to `/health`.
+3. **Vercel**: Import the repo and add the variables above. [`vercel.json`](vercel.json) sets the rest.
+4. **Any Node.js host** (Render, a VM, ...): Build Command: `npm ci`, Start Command: `npm start`, health check path: `/health`.
 
 ---
 
