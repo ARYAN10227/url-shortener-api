@@ -1,5 +1,21 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import swaggerJsdoc from "swagger-jsdoc";
 import swaggerUi from "swagger-ui-express";
+import { getAbsoluteFSPath } from "swagger-ui-dist";
+
+const DOCS_FILES = {
+  "swagger-ui.css": "css",
+  "swagger-ui-bundle.js": "js",
+  "swagger-ui-standalone-preset.js": "js",
+  "favicon-16x16.png": "png",
+  "favicon-32x32.png": "png",
+};
+
+// The Vercel build writes this file (scripts/build-docs.js), because Vercel leaves out files that
+// are not imported by code. Everywhere else it does not exist and the originals are read.
+const generatedFile = new URL("./docs.generated.json", import.meta.url);
+const generated = existsSync(generatedFile) ? JSON.parse(readFileSync(generatedFile, "utf8")) : null;
 
 const options = {
   definition: {
@@ -9,11 +25,11 @@ const options = {
       version: "1.0.0",
       description: "A high-performance RESTful API for shortening URLs, tracking click analytics, and managing short links with multi-user JWT authentication.",
     },
-    // The live server is listed first so "Try it out" works on the deployed docs.
+    // "/" means whichever host serves the docs, so "Try it out" works wherever this is deployed.
     servers: [
       {
-        url: process.env.PUBLIC_API_URL || "https://url-shortener-api-h1dj.onrender.com",
-        description: "Production (Render)",
+        url: process.env.PUBLIC_API_URL || "/",
+        description: "This server",
       },
       {
         url: "http://localhost:3000",
@@ -316,8 +332,29 @@ const options = {
   apis: ["./src/app.js", "./src/routes/*.js", "./src/config/swagger.js"],
 };
 
-const swaggerSpec = swaggerJsdoc(options);
+export const swaggerSpec = generated?.spec ?? swaggerJsdoc(options);
+
+export const docsFiles = Object.fromEntries(
+  Object.keys(DOCS_FILES).map((name) => [
+    name,
+    generated
+      ? Buffer.from(generated.files[name], "base64")
+      : readFileSync(path.join(getAbsoluteFSPath(), name)),
+  ])
+);
 
 export function setupSwagger(app) {
+  // The page loads its files relative to /api-docs/, so the trailing slash matters.
+  app.get("/api-docs", (req, res, next) => {
+    if (req.path.endsWith("/")) return next();
+    res.redirect(301, "/api-docs/");
+  });
+  // Vercel ignores express.static(), which Swagger UI relies on, so send its files ourselves.
+  app.get("/api-docs/:file", (req, res, next) => {
+    const type = DOCS_FILES[req.params.file];
+    if (!type) return next();
+    res.type(type).set("Cache-Control", "public, max-age=86400");
+    res.send(docsFiles[req.params.file]);
+  });
   app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 }

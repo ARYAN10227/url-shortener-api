@@ -17,7 +17,7 @@ const SAMPLE_LINKS = [
   { shortCode: "demo-github", originalUrl: "https://github.com/ARYAN10227", clicks: 42 },
   { shortCode: "demo-clickpipe", originalUrl: "https://github.com/ARYAN10227/clickstream-pipeline", clicks: 27 },
   { shortCode: "demo-video", originalUrl: "https://youtu.be/em_TnU8WQkU", clicks: 15 },
-  { shortCode: "demo-linkedin", originalUrl: "https://linkedin.com/in/aryan-raj-2b3868340", clicks: 9 },
+  { shortCode: "demo-linkedin", originalUrl: "https://www.linkedin.com/in/aryanrajx/", clicks: 9 },
 ];
 
 export const DEMO_MAX_LINKS = Number(process.env.DEMO_MAX_LINKS || 20);
